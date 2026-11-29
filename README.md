@@ -55,12 +55,18 @@ float on the map to open it.**
   basin), and which data file backs it (BGC vs core). Plus a per-parameter **QC flag
   breakdown** (good / questionable / bad %, total flagged, per-cycle A-F grades) and the
   float's **calibration coefficients**.
-- **Interactive plots**, grouped into six tabs (Overview · Trajectory · Profile & Trend
-  · Overlay · T-S · Raw):
+- **Interactive plots**, grouped into seven sections (Overview · Trajectory · Profile &
+  Trend · Overlay · T-S · Tech · Raw):
   - **Trajectory map:** the float's drift track on an interactive **basemap**
     (pydeck + Carto tiles), with launch and latest positions marked.
   - **Vertical profiles:** **Real-time**, **QC-filtered** or **Adjusted** (`*_ADJUSTED`,
     the default), colored by date.
+  - **Independent references** on the profile: the **WOA23** climatology with its ±1 sd
+    spread and a float-minus-climatology residual panel, **GLODAP** research-cruise
+    bottle samples within 100 km (with the deep crossover bias check), and the
+    **CANYON-B** nitrate prediction from the float's own T, S and O₂, plus a
+    comparison CSV and citations for papers.
+  - **Tech:** engineering telemetry (battery voltages, pump activity) from the tech file.
   - **Depth-time section** (Hovmöller) with a mixed-layer-depth overlay.
   - **Overlay:** up to **4 measurands at once** on one shared pressure axis, each with
     its own color-matched x-axis, over any cycle range, with an optional **±1σ** band.
@@ -80,6 +86,12 @@ float on the map to open it.**
   plus each one's QC flag, ready for MATLAB, pandas or R.
 - Every plot is stamped with the float's **WMO + latest-profile date** so a chart is
   never mistaken for another float or a stale view.
+- **Compare floats:** collect two or three floats while browsing, then see median
+  profiles, the parameter over time at one pressure, and how far apart they drifted.
+- **Fleet overview:** this week's new and silent floats, deployments, lifespans and
+  survival since 1999, and who runs the fleet (now and all time, by float type).
+- **Shareable links and a watchlist:** the URL names the open float and parameter, and
+  watched floats ride along in it.
 
 ## How it works
 
@@ -171,8 +183,8 @@ it doesn't rehost it.
 - **The GDAC is mutable:** delayed-mode QC and reprocessing rewrite old files. The
   index refreshes daily; for reproducible figures, pin a monthly
   [DOI snapshot](https://doi.org/10.17882/42182).
-- **Two levels of data.** The main tabs read the QC'd, science-ready Sprof/prof
-  profiles. The **Raw tab** goes a level deeper, pulling the per-cycle B-files that
+- **Two levels of data.** The float sections read the QC'd, science-ready Sprof/prof
+  profiles. The **Raw section** goes a level deeper, pulling the per-cycle B-files that
   carry the intermediate sensor signals (raw fluorescence, optode phase) the synthetic
   product never exposes, unadjusted and unfiltered.
 - **Serial matching is fuzzy:** formats vary by DAC (padding, prefixes, `SBE41` vs
@@ -186,13 +198,30 @@ it doesn't rehost it.
 
 | path | purpose |
 |---|---|
-| `argo_dashboard.py` | the Streamlit app |
+| `argo_dashboard.py` | entry point Streamlit runs (and Streamlit Cloud deploys) |
+| `argoui/` | the app, as a package (layout below) |
+| `tests/` | unit tests for every module, AppTest coverage of every page and section, and a small committed fixture float so CI can open one |
 | `sync_bgc_subset.py` | download meta.nc (and optionally data) for BGC/core floats |
 | `build_crosswalk.py` | parse meta.nc → `sensors.parquet`, `floats.parquet` |
 | `build_api.py` | publish the crosswalk as the `docs/api/` data API |
+| `build_woa.py`, `build_glodap.py` | one-time extraction of the WOA23 climatology and GLODAP bottle parquets |
 | `argo_local/*.parquet` | the committed metadata index (search + dossier) |
 | `docs/` | GitHub Pages landing page + `api.html` docs + `api/` data files |
 | `.github/workflows/refresh-metadata.yml` | daily index + API auto-refresh |
+
+### Code layout
+
+The package is layered so each part can be read and tested on its own:
+
+| layer | modules | knows about |
+|---|---|---|
+| data and science | `catalog` (index + search), `people` (PI directory), `fleetstats`, `gdac` (fetch), `floatdata` (one float's file), `science`, `reference` (WOA23, GLODAP, CANYON-B), `rawfiles`, `canyonb` | pandas, xarray; no Streamlit |
+| figures | `charts/` (profile, stacked overlays, fleet, compare, deck.gl maps) | plotly, pydeck; data in, figure out |
+| app | `ui/` (`app`, `explore`, `float_view`, `sections/`, `compare`, `fleet`, `about`, plus `services` for caching and `state` for session state) | Streamlit |
+
+Run the tests with `pip install pytest && pytest -q tests/`. Tests that open a float
+use profile files cached under `argo_local/dac/`; the ones that are not cached are
+skipped, except the committed fixture float, which always runs.
 
 ## Acknowledgements, data source & license
 
