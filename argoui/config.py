@@ -9,7 +9,11 @@ REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # WOA23 climatology and GLODAP bottle parquets ship in the repo under the
 # data API folder, so on Streamlit Cloud reading them is a local disk read.
 REFERENCE_DIR = os.path.join(REPO_DIR, "docs", "api")
-LOGO_PATH = os.path.join(REPO_DIR, "assets", "logo.svg")
+ASSETS_DIR = os.path.join(REPO_DIR, "assets")
+# a logo image cannot follow the theme by itself, so each theme has its own file
+LOGO = {t: os.path.join(ASSETS_DIR, f"logo-{t}.svg") for t in ("light", "dark")}
+ICON = {t: os.path.join(ASSETS_DIR, f"icon-{t}.svg") for t in ("light", "dark")}
+FAVICON = os.path.join(ASSETS_DIR, "favicon.svg")
 
 GDAC = os.environ.get("ARGO_GDAC", "https://data-argo.ifremer.fr").rstrip("/")
 APP_URL = "https://argofloat.streamlit.app"

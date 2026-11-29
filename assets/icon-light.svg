@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="Argo Float Explorer">
+  <path d="M2 16 q5.5 -4 11 0 t11 0 t11 0 t11 0" fill="none" stroke="#4FA3DC" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="26" y1="2" x2="26" y2="9" stroke="#1B2B45" stroke-width="2" stroke-linecap="round"/>
+  <rect x="20" y="7.5" width="4.5" height="5" rx="1" fill="#1B2B45"/>
+  <rect x="19" y="12" width="10" height="23" rx="3" fill="#1B2B45"/>
+  <ellipse cx="24" cy="40" rx="6.5" ry="4.5" fill="#1B2B45"/>
+</svg>

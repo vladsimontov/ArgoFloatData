@@ -11,9 +11,12 @@ from .state import K, apply_deep_links
 
 def main():
     st.set_page_config(page_title="Argo Float Data Explorer: BGC, Core & Deep Argo profiles",
-                       page_icon="🌊", layout="wide", initial_sidebar_state="auto")
-    if os.path.exists(config.LOGO_PATH):
-        st.logo(config.LOGO_PATH, size="large")
+                       page_icon=config.FAVICON if os.path.exists(config.FAVICON) else "🌊",
+                       layout="wide", initial_sidebar_state="auto")
+    scheme = "dark" if theme.palette().dark else "light"
+    if os.path.exists(config.LOGO[scheme]):
+        # icon_image is what the header shows while the sidebar is closed (phones)
+        st.logo(config.LOGO[scheme], size="large", icon_image=config.ICON[scheme])
     theme.install()
     cat = services.catalog()
     if cat is None:
