@@ -23,11 +23,12 @@ def time_coloring(df):
         c[t.isna().to_numpy()] = np.nan
         lo, hi = (np.nanmin(c), np.nanmax(c)) if np.isfinite(c).any() else (np.nan, np.nan)
         ticks = list(np.linspace(lo, hi, 5)) if np.isfinite(lo) else []
-        cbar = dict(title="date", tickvals=ticks,
+        cbar = dict(title=dict(text="date", side="right"), thickness=12, tickvals=ticks,
                     ticktext=[pd.Timestamp(int(x)).strftime("%Y-%m-%d") for x in ticks])
         return c, cbar, t.dt.strftime("%Y-%m-%d").to_numpy(), "<br>%{customdata}"
     c = df["cycle"].to_numpy()
-    return c, dict(title="cycle"), c, "<br>cycle %{customdata}"
+    return c, dict(title=dict(text="cycle", side="right"), thickness=12), c, \
+        "<br>cycle %{customdata}"
 
 
 def _band(fig, lo, hi, pres, fill, col):
@@ -158,7 +159,8 @@ def profile_figure(df, *, value_name, pres_name, value_label, pres_label, title,
 def section_figure(pgrid, times, Z, *, z_label, mld, title):
     """Depth-time section (Hovmoller) with the mixed-layer depth on top."""
     fig = go.Figure(go.Heatmap(
-        x=times, y=pgrid, z=Z, colorscale="Viridis", colorbar=dict(title=z_label),
+        x=times, y=pgrid, z=Z, colorscale="Viridis",
+        colorbar=dict(title=dict(text=z_label, side="right"), thickness=12),
         hovertemplate="time=%{x|%Y-%m-%d}<br>pres=%{y:.0f} dbar"
                       "<br>value=%{z:.3g}<extra></extra>"))
     if mld is not None and len(mld):
@@ -166,7 +168,7 @@ def section_figure(pgrid, times, Z, *, z_label, mld, title):
                                  line=dict(color="white", width=1.5, dash="dot"),
                                  name="Mixed-layer depth"))
     fig.update_yaxes(autorange="reversed", title="PRES [decibar]")
-    fig.update_xaxes(title="time")
+    fig.update_xaxes(nticks=6)
     return finish(fig, height=460, title=title, legend="below", legend_y=-0.16,
                   margin=dict(l=0, r=0))
 
@@ -207,8 +209,10 @@ def timeseries_figure(near, *, ycol, y_label, value_name, title, palette,
             hovertemplate=(f"{value_name}=%{{y:.3g}}<br>time=%{{x|%Y-%m}}<br>"
                            "pres=%{customdata[0]:.0f} dbar · %{customdata[1]:.0f} km away"
                            "<extra>GLODAP bottle</extra>")))
-    fig.update_layout(xaxis_title="time", yaxis_title=y_label, legend_title="season")
-    return finish(fig, height=460, title=title, legend="right", margin=dict(l=0, r=0, b=10))
+    fig.update_layout(yaxis_title=y_label)
+    fig.update_xaxes(nticks=6)
+    return finish(fig, height=500, title=title, legend="below", legend_y=-0.2,
+                  margin=dict(l=0, r=0, b=90))
 
 
 def ts_figure(tsdf, xn, yn, *, title):
@@ -228,7 +232,8 @@ def ts_figure(tsdf, xn, yn, *, title):
     fig.add_trace(go.Scattergl(
         x=tsdf["sal"], y=tsdf["temp"], mode="markers", name="samples",
         marker=dict(size=3, color=tsdf["pres"], colorscale="Viridis_r", showscale=True,
-                    colorbar=dict(title="PRES [dbar]")),
+                    colorbar=dict(title=dict(text="PRES [dbar]", side="right"),
+                                  thickness=12)),
         hovertemplate=f"{xn}=%{{x:.2f}}<br>{yn}=%{{y:.2f}}"
                       "<br>pres=%{marker.color:.0f} dbar<extra></extra>"))
     fig.update_layout(xaxis_title=f"{xn} [{'g/kg' if xn == 'SA' else 'psu'}]",

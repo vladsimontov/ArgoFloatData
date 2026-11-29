@@ -3,6 +3,7 @@
 import streamlit as st
 
 from ...charts.profile import ts_figure
+from .. import theme
 
 
 def render(cat, f):
@@ -13,7 +14,7 @@ def render(cat, f):
     df, xn, yn = got
     if len(df) > 150_000:
         df = df.sample(150_000, random_state=0)
-    st.plotly_chart(ts_figure(df, xn, yn, title=f"{f.tag} · T-S diagram"), width="stretch")
+    theme.chart(ts_figure(df, xn, yn, title=f"{f.tag} · T-S diagram"))
     st.caption("Gray contours: potential density σ₀ (kg/m³). Water masses cluster along "
                "them." if xn == "SA" else
                "Practical salinity vs in-situ temperature (install gsw for σ₀ contours "

@@ -89,3 +89,13 @@ def scroll_to(selectors, token, tries=15):
     go({tries});
     </script>
     """, height=1)
+
+
+def chart(fig, **kwargs):
+    """Show a figure with its title as text above it rather than inside the
+    plot, where the plotly toolbar sits on top of it on narrow (phone) screens."""
+    title = fig.layout.title.text
+    if title:
+        fig.update_layout(title_text="", margin=dict(t=20))
+        st.markdown(f"**{title}**")
+    st.plotly_chart(fig, width="stretch", **kwargs)

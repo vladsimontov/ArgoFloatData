@@ -46,11 +46,10 @@ def render(cat, f):
         return
 
     woa, bottles, canyon, notes = _references(f, df, param, view, refs)
-    st.plotly_chart(profile_figure(
+    theme.chart(profile_figure(
         df, value_name=vcol, pres_name=pcol, value_label=f.label(vcol),
         pres_label=f.label(pcol), title=f"{f.tag} · {param} profile",
-        palette=theme.palette(), woa=woa, bottles=bottles, canyon=canyon),
-        width="stretch")
+        palette=theme.palette(), woa=woa, bottles=bottles, canyon=canyon))
     for note in notes:
         st.caption(note)
     _downloads(cat, f, df, param, view, woa, bottles, canyon)
@@ -274,9 +273,8 @@ def _depth_time(f, df, param, vcol):
         st.info("Not enough profiles or time information to build a section.")
         return
     pgrid, times, Z = sec
-    st.plotly_chart(section_figure(pgrid, times, Z, z_label=f.label(vcol), mld=f.mld(),
-                                   title=f"{f.tag} · {param} depth-time section"),
-                    width="stretch")
+    theme.chart(section_figure(pgrid, times, Z, z_label=f.label(vcol), mld=f.mld(),
+                                   title=f"{f.tag} · {param} depth-time section"))
     st.caption("White dotted line: mixed-layer depth.")
 
 
@@ -318,10 +316,10 @@ def _time_series(f, df, param, vcol, bottles):
     if bottles is not None and not deseason:
         g = bottles.bottles
         level_bottles = g[(g["pres"] - target).abs() <= max_gap]
-    st.plotly_chart(timeseries_figure(
+    theme.chart(timeseries_figure(
         near, ycol=ycol, y_label=f"{base} [{units}]" if units else base, value_name=base,
         title=f"{f.tag} · {param} at {target:g} dbar", palette=theme.palette(),
-        sen=trend, t_years=t_years, bottles=level_bottles), width="stretch")
+        sen=trend, t_years=t_years, bottles=level_bottles))
     if level_bottles is not None and len(level_bottles):
         st.caption(f"x marks: {len(level_bottles):,} GLODAP bottles near this level "
                    f"({int(level_bottles['year'].min())} to "
