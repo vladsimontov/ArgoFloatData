@@ -8,6 +8,7 @@ tests that open a float's profile file skip unless it is cached locally
 """
 
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -15,9 +16,18 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 ROOT = REPO / "argo_local"
+FIXTURES = REPO / "tests" / "fixtures"
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 os.environ["ARGO_ROOT"] = str(ROOT)
+
+# CI has no float cache; the committed fixture float (profile, meta and tech
+# files) fills it, at the same relative path the GDAC uses
+for _src in FIXTURES.rglob("*.nc"):
+    _dest = ROOT / _src.relative_to(FIXTURES)
+    if not _dest.exists():
+        _dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(_src, _dest)
 
 # fixture floats: a BGC float with nitrate, a deep core float, and a BGC float
 # with only 3 cycles (fewer than the Raw section's default stride of 10)

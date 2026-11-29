@@ -165,6 +165,19 @@ def test_widget_choices_survive_switching_sections():
 
 
 @needs(SHORT_FLOAT)
+def test_every_section_renders_for_the_fixture_float():
+    # the committed fixture float, so this runs in CI too: a section crash
+    # (like a variable another section used to define) fails the build
+    from argoui.ui.float_view import SECTIONS
+    for section in SECTIONS:
+        at = open_float("4903932", section)
+        assert at.session_state["float_tab"] == section
+    at = open_float("4903932", "Profile & Trend", woa_overlay=True, glodap_overlay=True)
+    assert "WOA23 annual climatology" in captions(at)
+    assert len(charts(at)) >= 2
+
+
+@needs(SHORT_FLOAT)
 def test_raw_stride_clamps_to_a_short_record():
     # 4903932 has 3 cycles; a hardcoded default stride of 10 used to exceed
     # the widget's max_value and kill the section before it drew

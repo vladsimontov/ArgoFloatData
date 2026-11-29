@@ -39,3 +39,7 @@ argo_local/*
 *.nc
 *_index*.txt
 *_index*.txt.gz
+
+# a 3-cycle BGC float committed as a test fixture (Argo data, CC BY 4.0), so
+# CI can open a real float and render every section without the network
+!tests/fixtures/**/*.nc
