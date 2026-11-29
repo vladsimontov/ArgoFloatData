@@ -15,6 +15,11 @@ except Exception:                  # pragma: no cover
     gsw = None
 
 
+# untitled and slim: on a phone a rotated colorbar title plus its tick labels
+# took a third of the width. What the color means goes in the chart title.
+COLORBAR = dict(thickness=10, xpad=4, tickfont=dict(size=11))
+
+
 def time_coloring(df):
     """Marker colors (time as ns, or cycle), colorbar, hover data and hover tail."""
     if "time" in df.columns:
@@ -23,11 +28,11 @@ def time_coloring(df):
         c[t.isna().to_numpy()] = np.nan
         lo, hi = (np.nanmin(c), np.nanmax(c)) if np.isfinite(c).any() else (np.nan, np.nan)
         ticks = list(np.linspace(lo, hi, 5)) if np.isfinite(lo) else []
-        cbar = dict(title=dict(text="date", side="right"), thickness=12, tickvals=ticks,
-                    ticktext=[pd.Timestamp(int(x)).strftime("%Y-%m-%d") for x in ticks])
+        cbar = dict(COLORBAR, tickvals=ticks,
+                    ticktext=[pd.Timestamp(int(x)).strftime("%b %Y") for x in ticks])
         return c, cbar, t.dt.strftime("%Y-%m-%d").to_numpy(), "<br>%{customdata}"
     c = df["cycle"].to_numpy()
-    return c, dict(title=dict(text="cycle", side="right"), thickness=12), c, \
+    return c, dict(COLORBAR), c, \
         "<br>cycle %{customdata}"
 
 
@@ -160,9 +165,9 @@ def section_figure(pgrid, times, Z, *, z_label, mld, title):
     """Depth-time section (Hovmoller) with the mixed-layer depth on top."""
     fig = go.Figure(go.Heatmap(
         x=times, y=pgrid, z=Z, colorscale="Viridis",
-        colorbar=dict(title=dict(text=z_label, side="right"), thickness=12),
+        colorbar=dict(COLORBAR),
         hovertemplate="time=%{x|%Y-%m-%d}<br>pres=%{y:.0f} dbar"
-                      "<br>value=%{z:.3g}<extra></extra>"))
+                      "<br>" + z_label + "=%{z:.3g}<extra></extra>"))
     if mld is not None and len(mld):
         fig.add_trace(go.Scatter(x=mld["time"], y=mld["mld"], mode="lines",
                                  line=dict(color="white", width=1.5, dash="dot"),
@@ -232,8 +237,7 @@ def ts_figure(tsdf, xn, yn, *, title):
     fig.add_trace(go.Scattergl(
         x=tsdf["sal"], y=tsdf["temp"], mode="markers", name="samples",
         marker=dict(size=3, color=tsdf["pres"], colorscale="Viridis_r", showscale=True,
-                    colorbar=dict(title=dict(text="PRES [dbar]", side="right"),
-                                  thickness=12)),
+                    colorbar=dict(COLORBAR)),
         hovertemplate=f"{xn}=%{{x:.2f}}<br>{yn}=%{{y:.2f}}"
                       "<br>pres=%{marker.color:.0f} dbar<extra></extra>"))
     fig.update_layout(xaxis_title=f"{xn} [{'g/kg' if xn == 'SA' else 'psu'}]",

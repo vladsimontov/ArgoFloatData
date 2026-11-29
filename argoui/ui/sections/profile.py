@@ -48,7 +48,7 @@ def render(cat, f):
     woa, bottles, canyon, notes = _references(f, df, param, view, refs)
     theme.chart(profile_figure(
         df, value_name=vcol, pres_name=pcol, value_label=f.label(vcol),
-        pres_label=f.label(pcol), title=f"{f.tag} · {param} profile",
+        pres_label=f.label(pcol), title=f"{f.tag} · {param} profile, colored by date",
         palette=theme.palette(), woa=woa, bottles=bottles, canyon=canyon))
     for note in notes:
         st.caption(note)
@@ -274,7 +274,7 @@ def _depth_time(f, df, param, vcol):
         return
     pgrid, times, Z = sec
     theme.chart(section_figure(pgrid, times, Z, z_label=f.label(vcol), mld=f.mld(),
-                                   title=f"{f.tag} · {param} depth-time section"))
+                                   title=f"{f.tag} · {param} depth-time section, color = {f.label(vcol)}"))
     st.caption("White dotted line: mixed-layer depth.")
 
 
