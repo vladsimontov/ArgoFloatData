@@ -1,6 +1,5 @@
 """WOA23, GLODAP and CANYON-B references (the reference parquets are committed)."""
 
-import os
 import tempfile
 
 import numpy as np
