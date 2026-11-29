@@ -18,10 +18,9 @@ PREFERRED = ("TEMP", "PSAL", "CT", "PT", "DOXY")
 def render():
     cat = services.catalog()
     st.title("Compare floats")
-    st.caption("Median vertical profiles of two or three floats on a shared pressure "
-               "axis: each level is that float's median across its whole record, so this "
-               "is a climatological comparison, good for spotting sensor offsets and "
-               "water-mass contrasts.")
+    st.caption("Two or three floats side by side: median profiles over each float's "
+               "whole record, then one parameter over time with the distance between "
+               "them.")
     wmos = _compare_list()
     if len(wmos) < 2:
         st.info("Name at least two floats to compare. Tip: the float view on the Explore "
@@ -57,10 +56,8 @@ def render():
     if series:
         st.plotly_chart(median_profiles_figure(series, param=param, palette=pal),
                         width="stretch")
-        st.caption("Median value per 10 dbar pressure bin across each float's full "
-                   "record · the page URL names this comparison, so it is shareable. "
-                   "Floats from different regions or seasons will differ for perfectly "
-                   "good reasons.")
+        st.caption("Median per 10 dbar over each float's record. The page URL names "
+                   "this comparison, so you can share it.")
     _over_time(loaded, param, view, notes, pal)
     for n in notes:
         st.info(n)
@@ -143,8 +140,8 @@ def _summary(cat, loaded):
                 pairs.append(f"**{a['WMO']} vs {b['WMO']}**: " + " · ".join(bits))
     if pairs:
         st.markdown("  \n".join(pairs))
-        st.caption("Distances compare each float's last known fix. Floats drift, so this "
-                   "is where they were last heard from, not a full-history separation.")
+        st.caption("Distances are between last known fixes; the chart further down "
+                   "tracks them over time.")
 
 
 def _controls(common):
@@ -223,20 +220,14 @@ def _over_time(loaded, param, view, notes, pal):
                                      param=param, pressure=pres, overlay=overlay),
                     width="stretch")
     if values and pairs and overlay:
-        st.caption(f"{param} at {pres:.0f} dbar on the left axis; the gray line is the "
-                   "floats' separation on the right axis (km, hover for miles). The two "
-                   "scales are unrelated, so read each line against its own axis.")
+        st.caption(f"Left axis: {param} at {pres:.0f} dbar. Right axis: separation in km "
+                   "(hover for miles).")
     elif values and pairs:
-        st.caption("Shared time axis: zooming either panel zooms both. Top: one point per "
-                   "profile, the sample nearest the chosen pressure (gaps mean the float "
-                   "skipped that depth or failed the data view). Bottom: great-circle "
-                   "distance between surfacing positions, each profile paired with the "
-                   "other float's nearest-in-time profile within 15 days; hover for miles.")
+        st.caption("Zooming either panel zooms both. Top: each profile's sample nearest "
+                   "the chosen pressure. Bottom: distance between surfacing positions, "
+                   "pairing profiles within 15 days (hover for miles).")
     elif values:
-        st.caption("One point per profile: the sample nearest the chosen pressure. Gaps "
-                   "mean the float skipped that depth or its values failed the selected "
-                   "data view.")
+        st.caption("Each profile's sample nearest the chosen pressure.")
     else:
-        st.caption("Great-circle distance between surfacing positions, pairing each "
-                   "profile with the other float's nearest-in-time profile (within 15 "
-                   "days). Hover for miles.")
+        st.caption("Distance between surfacing positions, pairing profiles within 15 "
+                   "days (hover for miles).")

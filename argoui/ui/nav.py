@@ -1,7 +1,6 @@
 """The app's st.Page objects, kept per session so pages can link to each
 other without importing the app module. (A module-level dict would be shared
-by every visitor's session, and the Compare page title carries a per-session
-count.)"""
+by every visitor's session, and page titles carry per-session counts.)"""
 
 import streamlit as st
 
@@ -14,3 +13,17 @@ def register(pages):
 
 def page(name):
     return st.session_state.get(_KEY, {}).get(name)
+
+
+def go_float(wmo):
+    """Show the float page for `wmo`, with the float named in the URL. A
+    no-op when pages are not registered (a page rendered on its own in tests)."""
+    target = page("float")
+    if target is not None:
+        st.switch_page(target, query_params={"wmo": str(wmo)})
+
+
+def link(name, label, icon=None):
+    target = page(name)
+    if target is not None:
+        st.page_link(target, label=label, icon=icon)

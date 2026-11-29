@@ -19,7 +19,6 @@ def _kv(pairs):
 
 
 def render(cat, f):
-    st.subheader(f"Float {f.wmo}")
     if f.row is not None:
         _dossier(f)
     st.markdown("---")
@@ -77,17 +76,18 @@ def _dossier(f):
 
 
 def _quality(f):
-    st.markdown("**Data quality (QC flags)**")
+    st.markdown(
+        "**Data quality (QC flags)**",
+        help="Argo flags every measurement: 1 good, 2 probably good, 3 probably bad, "
+             "4 bad, 5 changed, 8 estimated, 0 not assessed. **good %** counts flags "
+             "1/2/5/8, **questionable %** is flag 3, **bad %** is flag 4 (any remainder "
+             "is flag 0). **cycle grades** rate each cycle by its share of good data "
+             "(A = 100%, B = 75 to 100%, down to F = 0%). These are the reported flags; "
+             "delayed-mode QC may refine them.")
     table, pos = f.qc_summary()
     if table.empty:
         st.caption("No QC flags are reported in this float's file.")
         return
-    st.caption("Argo flags every measurement: 1 good, 2 probably good, 3 probably bad, "
-               "4 bad, 5 changed, 8 estimated, 0 not assessed. **good %** counts flags "
-               "1/2/5/8, **questionable %** is flag 3, **bad %** is flag 4 (any "
-               "remainder is flag 0, not assessed). **cycle grades** grade each cycle "
-               "by its fraction of good data (A = 100%, B = 75 to 100%, down to F = "
-               "0%). These are the reported flags; delayed-mode QC may refine them.")
     st.dataframe(table, width="stretch", hide_index=True)
     if pos:
         st.caption("Per-cycle location and time QC: "
@@ -98,10 +98,8 @@ def _quality(f):
 def _calibration(f):
     with st.expander("Calibration coefficients (all measurands)",
                      icon=":material/tune:"):
-        st.caption("How each parameter is calibrated: factory / pre-deployment sensor "
-                   "coefficients (from meta.nc) that convert raw counts to physical "
-                   "units, and delayed-mode (DMQC) adjustments (from the profile file). "
-                   "Blank where a float doesn't report them.")
+        st.caption("Factory coefficients from meta.nc, and delayed-mode (DMQC) "
+                   "adjustments from the profile file.")
         rows = (services.factory_calibration(f.dac, f.wmo) if f.dac else []) \
             + f.scientific_calibration()
         if not rows:

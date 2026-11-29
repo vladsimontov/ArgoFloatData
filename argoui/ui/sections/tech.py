@@ -10,10 +10,9 @@ from ..state import remember
 
 
 def render(cat, f):
-    st.caption("Engineering telemetry from the float's tech file: battery voltages, pump "
-               "activity and cycle timings, straight from the GDAC. Parameter names vary "
-               "by float model and DAC, so the list below is whatever this float "
-               "actually reports.")
+    st.caption("Engineering telemetry from the float's tech file (battery voltages, pump "
+               "activity, timings). Names vary by float model, so the list is whatever "
+               "this float reports.")
     if not f.dac:
         st.info("This float's data centre is unknown, so its tech file can't be found.")
         return

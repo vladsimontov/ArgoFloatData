@@ -14,8 +14,7 @@ from .state import remember
 def render():
     cat = services.catalog()
     st.title("Fleet overview")
-    st.caption("The whole array at a glance: today's counts, this week's churn, and the "
-               "array's history, all from the daily-refreshed metadata index.")
+    st.caption("The whole array at a glance, from the daily-refreshed index.")
     _counts(cat)
     _churn()
     pal = theme.palette()
@@ -114,10 +113,8 @@ def _analytics(hist, pal):
     g3.plotly_chart(lifespan_figure(life, pal), width="stretch")
     g4.markdown("**Survival by platform model (top 4)**")
     g4.plotly_chart(survival_figure(grid, curves, pal), width="stretch")
-    st.caption("All four charts come from the metadata index alone (launch date, last "
-               "profile date, type, platform model), refreshed daily. A float counts as "
-               "reporting between its launch and its last profile. Survival curves stop "
-               "where a cohort drops below 50 floats.")
+    st.caption("A float counts as reporting between its launch and its last profile. "
+               "Survival curves stop where a cohort falls below 50 floats.")
     if st.checkbox("Show the numbers as tables", value=False,
                    help="The same data as the charts, for reading exact values or "
                         "copying out."):
@@ -166,6 +163,4 @@ def _who_runs_the_fleet(pal):
                              width="stretch")
     st.caption(("Every float ever indexed at the GDAC since 1997, active or not"
                 if all_time else f"Floats reporting within {config.ACTIVE_DAYS} days")
-               + ", split by float type. A float run by a team credits every named PI, "
-                 "so PI counts can overlap; spelling variants are grouped into people the "
-                 "same way as the search filter.")
+               + ". Team floats credit every named PI, so PI counts overlap.")

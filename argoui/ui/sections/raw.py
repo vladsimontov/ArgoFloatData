@@ -17,12 +17,9 @@ _PER_FLOAT = ("raw_data", "raw_units", "raw_report", "raw_pick")
 
 
 def render(cat, f):
-    st.subheader("Raw profiles (per-cycle diagnostics)")
-    st.caption("Pulls per-cycle raw NetCDFs straight from the GDAC, with every parameter "
-               "they report, including intermediate sensor signals (raw fluorescence, "
-               "backscatter, optode phase, and so on) that are not carried into the "
-               "synthetic product. Unadjusted and with no QC filtering. Each cycle is a "
-               "separate download, so pulling many takes a while.")
+    st.caption("Per-cycle files straight from the GDAC, with every parameter they report, "
+               "including raw sensor signals (optode phase, raw fluorescence, ...) the "
+               "synthetic file leaves out. Unadjusted, unfiltered, one download per cycle.")
     table = f.cycle_table()
     if not f.dac or table.empty:
         st.info("No per-cycle files are available for this float.")
@@ -190,8 +187,7 @@ def _plots(f, data, units):
             st.plotly_chart(mean_profiles_figure(profiles, len(pulled) > 1),
                             width="stretch")
             st.caption(f"Mean over {len(pulled)} pulled profile(s)"
-                       + (", shaded to ±1 standard deviation" if len(pulled) > 1 else "")
-                       + "; each measurand keeps its own color and x-axis.")
+                       + (", shaded to ±1 sd." if len(pulled) > 1 else "."))
     out = rawfiles.csv_frame(data, f.wmo)
     st.download_button(
         f"Download all {len(pulled)} raw profile(s) as one CSV ({len(out):,} rows × "
@@ -201,8 +197,8 @@ def _plots(f, data, units):
         help="Everything pulled, not just what's plotted: one row per level per cycle, "
              "with every parameter the raw files report and its QC flag, plus cycle, "
              "time and position. Ready to load straight into MATLAB, pandas or R.")
-    st.caption(f"CSV carries all {len(params)} measurand(s) the raw files report, plus "
-               "their QC flags, not only the ones plotted above.")
+    st.caption(f"The CSV has all {len(params)} measurands and their QC flags, not only "
+               "those plotted.")
 
 
 def _casts(data, chosen, units, pulled):
@@ -234,9 +230,6 @@ def _casts(data, chosen, units, pulled):
         return
     schemes = data["sampling"].nunique() if "sampling" in data.columns else 1
     st.plotly_chart(casts_figure(series, units), width="stretch")
-    st.caption(f"Every cast drawn separately, no averaging · "
-               f"{max(len(c) for _, c in series)} cast(s) per measurand"
-               + (f" ({schemes} sampling schemes, drawn as separate lines)"
-                  if schemes > 1 else "")
-               + " · " + ("dark to light = oldest to newest cycle." if len(series) == 1
-                          else "colored by measurand, each on its own x-axis."))
+    st.caption(f"{max(len(c) for _, c in series)} cast(s) per measurand, none averaged"
+               + (f" ({schemes} sampling schemes, as separate lines)" if schemes > 1 else "")
+               + (" · dark to light = oldest to newest." if len(series) == 1 else "."))

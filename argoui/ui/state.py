@@ -10,11 +10,10 @@ class K:
     """Session-state keys shared across modules."""
 
     SEARCH = "q_box"             # sidebar WMO/serial box
-    OPEN = "open_wmo"            # the float on screen: the single source of truth
-    PICKER = "wmo_pick"          # the float picker, a mirror of OPEN
+    OPEN = "open_wmo"            # the open float: the single source of truth
+    GOTO = "_goto_float"         # set by callbacks: show the float page next run
     TABLE_VER = "_tbl_ver"       # results-table key version (clears stale ticks)
     SHOWN = "_shown"             # results-table order as last displayed
-    PIN = "_pin"                 # a map-picked float pinned to the table's top
     SECTION = "float_tab"        # per-float section selector
     PARAM = "param_pick"         # parameter on Profile & Trend
     VIEW = "data_view"           # Real-time / QC-filtered / Adjusted
@@ -57,10 +56,9 @@ def _ids(text, limit=None):
 
 
 def apply_deep_links(cat):
-    """Read the URL once per session: ?wmo= (and ?var=) open a float on the
-    Explore page, ?wmos= (and ?var=) fill the compare list, ?watch= restores
-    the watchlist. A linked float opens through the direct-lookup path, which
-    ignores filters, so the recipient's own filters can never hide it."""
+    """Read the URL once per session: ?wmo= (and ?var=) open that float's
+    page (old links on the Explore page included), ?wmos= (and ?var=) fill
+    the compare list, ?watch= restores the watchlist."""
     ss = st.session_state
     if ss.get("_deep_links_read"):
         return
@@ -88,11 +86,12 @@ def bump_table():
 
 
 def open_float(wmo):
-    """Open a float from anywhere (chips, watchlist, links). Typing it into
-    the search box makes it a direct lookup, so no filter can hide it. Safe
-    in callbacks, which run before any widget of the next run exists."""
-    st.session_state[K.SEARCH] = str(wmo)
+    """Open a float's page from anywhere (map, table, chips, watchlist,
+    links). Safe in callbacks: the app switches pages at the start of the
+    next run, since st.switch_page cannot run inside a callback. The search
+    is left alone, so the back button returns to the same results."""
     st.session_state[K.OPEN] = str(wmo)
+    st.session_state[K.GOTO] = True
     bump_table()
 
 

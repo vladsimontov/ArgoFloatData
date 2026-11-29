@@ -12,11 +12,9 @@ def render(cat, f):
     # the data view is chosen on Profile & Trend; read it even if that
     # section has not been drawn this session
     view = View.of(remembered(K.VIEW, View.ADJUSTED.value))
-    st.subheader("Multi-measurand overlay")
-    st.caption("Overlay measurands on one pressure axis, each with its own color-matched "
-               "x-axis, over a chosen range of profiles. The float drifts, so narrowing "
-               "the range isolates a region and time window. Set the range to a single "
-               "profile for one cast.")
+    st.caption("Several parameters on one pressure axis, each on its own color-matched "
+               "x-axis. Narrow the cycle range to isolate a time window (the float "
+               "drifts, so also a region), or set both ends equal for a single cast.")
     cycles = f.cycles()
     if not cycles:
         st.info("This float has no cycle numbering to select a profile range.")
@@ -69,6 +67,5 @@ def render(cat, f):
         bits.append(f"{start:%Y-%m-%d} to {end:%Y-%m-%d}")
     if mlat is not None:
         bits.append(f"near {region_label(mlat, mlon, sep=' ')}")
-    st.caption(" · ".join(bits) + ". Lines are the mean over the selected profiles, "
-               "shaded to ±1 standard deviation; each measurand keeps its own color and "
-               "x-axis.")
+    st.caption(" · ".join(bits) + " · lines are means over these profiles"
+               + (", shaded to ±1 sd." if band else "."))

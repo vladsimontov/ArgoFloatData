@@ -1,8 +1,8 @@
 """Every page and every per-float section, driven through Streamlit's AppTest.
 
-AppTest cannot switch st.navigation pages, so each page module is rendered
-directly with AppTest.from_function. Float views are opened the way the app
-opens them: a WMO in the search box plus the open-float key."""
+Pages are rendered on their own with AppTest.from_function; flows that cross
+pages (a lookup that opens a float, a deep link) run the real entry point,
+since AppTest follows st.switch_page."""
 
 from streamlit.testing.v1 import AppTest
 
@@ -14,6 +14,11 @@ COMPARE_FLOAT = ("4903662", "dac/bodc/4903662/4903662_Sprof.nc")
 def explore_script():
     from argoui.ui import explore
     explore.render()
+
+
+def float_script():
+    from argoui.ui import float_view
+    float_view.render()
 
 
 def fleet_script():
@@ -40,8 +45,15 @@ def run(script, **state):
     return at
 
 
+def app(**state):
+    at = AppTest.from_file(str(REPO / "argo_dashboard.py"), default_timeout=300)
+    for k, v in state.items():
+        at.session_state[k] = v
+    return at
+
+
 def open_float(wmo, section, **state):
-    return run(explore_script, q_box=wmo, open_wmo=wmo, float_tab=section, **state)
+    return run(float_script, open_wmo=wmo, float_tab=section, **state)
 
 
 def charts(at):
@@ -56,13 +68,20 @@ def captions(at):
 def test_explore_browse_view():
     at = run(explore_script)
     assert any(str(m.value).startswith("#### Matches ·") for m in at.markdown)
-    assert at.selectbox(key="wmo_pick").value is None
-    assert "Pick a float" in " ".join(str(i.value) for i in at.info)
+    text = captions(at)
+    assert "click one to open it" in text and "tick a row's checkbox" in text
+    assert not [s for s in at.selectbox if s.key == "wmo_pick"]   # no separate picker
 
 
 def test_explore_dead_end_names_the_sensor_model():
     at = run(explore_script, q_box="sbe61")
     assert "is a sensor model" in " ".join(str(i.value) for i in at.info)
+
+
+def test_float_page_without_a_float():
+    at = run(float_script)
+    assert [t.value for t in at.title] == ["Float"]
+    assert "No float is open" in " ".join(str(i.value) for i in at.info)
 
 
 def test_fleet_page_scopes_and_type_ranking():
@@ -92,16 +111,36 @@ def test_compare_two_floats():
     assert any("7901065 vs 4903662" in str(m.value) for m in at.markdown)
 
 
-# --------------------------------------------------------------- sections --
-@needs(BGC_FLOAT)
-def test_open_float_through_the_picker():
-    at = run(explore_script)
-    at.text_input(key="q_box").set_value("7901065").run()
-    at.selectbox(key="wmo_pick").select("7901065").run()
+# ---------------------------------------------------------- opening floats --
+@needs(SHORT_FLOAT)
+def test_a_lookup_naming_one_float_opens_its_page():
+    at = app(q_box="4903932")
+    at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert "Float 7901065" in [s.value for s in at.subheader]
+    assert [t.value for t in at.title] == ["Float 4903932"]
+    assert at.session_state["open_wmo"] == "4903932"
 
 
+def test_a_lookup_naming_several_floats_stays_on_the_results():
+    at = app(q_box="SBE61")        # a serial fragment many floats share
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert [t.value for t in at.title] == ["Argo Float Data Explorer"]
+
+
+@needs(BGC_FLOAT)
+def test_old_and_new_deep_links_open_the_float_page():
+    at = app()
+    at.query_params["wmo"] = "7901065"
+    at.query_params["var"] = "PSAL"
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert [t.value for t in at.title] == ["Float 7901065"]
+    assert at.session_state["float_tab"] == "Profile & Trend"
+    assert at.selectbox(key="param_pick").value == "PSAL"
+
+
+# --------------------------------------------------------------- sections --
 @needs(BGC_FLOAT)
 def test_every_section_renders_for_a_bgc_float():
     from argoui.ui.float_view import SECTIONS
@@ -110,6 +149,7 @@ def test_every_section_renders_for_a_bgc_float():
             continue                      # needs the tech file from the network
         at = open_float("7901065", section)
         assert at.session_state["float_tab"] == section
+        assert [t.value for t in at.title] == ["Float 7901065"]
 
 
 @needs(COMPARE_FLOAT)
@@ -118,8 +158,8 @@ def test_profile_with_every_reference_layer():
     at = open_float("4903662", "Profile & Trend", param_pick="NITRATE",
                     woa_overlay=True, glodap_overlay=True, canyonb_overlay=True)
     text = captions(at)
-    assert "WOA23 annual climatology" in text and "Residuals (right panel" in text
-    assert "GLODAP bottle samples within 100 km" in text and "Deep crossover" in text
+    assert "WOA23 climatology, 1° cell" in text and "float minus climatology median" in text
+    assert "GLODAP bottles within 100 km" in text and "deep crossover" in text
     assert "CANYON-B PREDICTION" in text
     assert len(charts(at)) == 3          # profile, depth-time section, time series
     assert any(b.label == "Download comparison (CSV)" for b in at.get("download_button"))
@@ -128,7 +168,7 @@ def test_profile_with_every_reference_layer():
 @needs(COMPARE_FLOAT)
 def test_temperature_deep_crossover_matches_the_validated_value():
     at = open_float("4903662", "Profile & Trend", param_pick="TEMP", glodap_overlay=True)
-    assert "Deep crossover (at or below 1500 dbar): median -0.016" in captions(at)
+    assert "where water varies least) -0.016" in captions(at)
 
 
 @needs(BGC_FLOAT)
@@ -147,7 +187,7 @@ def test_black_sea_float_explains_missing_references():
 @needs(CORE_FLOAT)
 def test_core_deep_float_profile_and_ts():
     at = open_float("5906932", "Profile & Trend", woa_overlay=True)
-    assert "Residuals (right panel" in captions(at)
+    assert "float minus climatology median" in captions(at)
     at = open_float("5906932", "T-S")
     assert len(charts(at)) == 1
 
@@ -173,7 +213,7 @@ def test_every_section_renders_for_the_fixture_float():
         at = open_float("4903932", section)
         assert at.session_state["float_tab"] == section
     at = open_float("4903932", "Profile & Trend", woa_overlay=True, glodap_overlay=True)
-    assert "WOA23 annual climatology" in captions(at)
+    assert "WOA23 climatology, 1° cell" in captions(at)
     assert len(charts(at)) >= 2
 
 
@@ -190,14 +230,3 @@ def test_raw_stride_clamps_to_a_short_record():
 def test_tech_section_with_a_cached_tech_file():
     at = open_float("4903932", "Tech")
     assert any(m.label == "Technical parameters" for m in at.metric)
-
-
-@needs(BGC_FLOAT)
-def test_deep_link_opens_float_and_parameter():
-    at = AppTest.from_file(str(REPO / "argo_dashboard.py"), default_timeout=300)
-    at.query_params["wmo"] = "7901065"
-    at.query_params["var"] = "PSAL"
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert at.session_state["float_tab"] == "Profile & Trend"
-    assert at.selectbox(key="param_pick").value == "PSAL"

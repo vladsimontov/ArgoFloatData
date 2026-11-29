@@ -149,50 +149,37 @@ def _references(f, df, param, view, refs):
         else:
             canyon = out
             med = reference.match_prediction(df, canyon)
-            notes.append(
-                "Dash-dot line: CANYON-B PREDICTION (Bittig et al. 2018), nitrate "
-                "inferred from this float's own temperature, salinity and oxygen: a "
-                "self-consistency check of the nitrate sensor, not an independent "
-                "measurement."
-                + (f" Float minus prediction: median {med:+.3g} umol/kg."
-                   if med is not None else ""))
+            notes.append("Dash-dot line: CANYON-B PREDICTION from this float's own T, S "
+                         "and O2, a consistency check, not a measurement"
+                         + (f" · float minus prediction median {med:+.3g} umol/kg."
+                            if med is not None else "."))
     return woa, bottles, canyon, notes
 
 
 def _woa_note(m):
     la, lo = m.cell
-    note = (f"Dashed line: WOA23 annual climatology (1° cell at {la:.1f}, {lo:.1f}), "
-            "NOAA NCEI. A decades-long mean, so offsets include real variability and "
-            "trends, not just sensor error.")
+    note = f"WOA23 climatology, 1° cell at {la:.1f}, {lo:.1f}"
     if m.n:
-        note += (f" Residuals (right panel, float minus WOA23): median {m.median:+.3g}, "
-                 f"middle half {m.q1:+.3g} to {m.q3:+.3g}, {m.n:,} samples within the "
-                 "WOA depth range.")
+        note += (f" · float minus climatology median {m.median:+.3g} (middle half "
+                 f"{m.q1:+.3g} to {m.q3:+.3g}, {m.n:,} samples)")
     if not m.has_band:
-        note += (" WOA23 reports no spread estimate at this grid cell, so no "
-                 "uncertainty band is shown.")
+        note += " · no spread estimate at this cell, so no band"
     elif m.within_band is not None:
-        note += (f" {m.within_band:.0%} of samples sit inside the shaded band: ±1 "
-                 "standard deviation of the observations behind the climatology, i.e. "
-                 "the cell's natural spread, not an instrument error bar.")
-    return note
+        note += f" · {m.within_band:.0%} of samples inside the ±1 sd band"
+    return note + "."
 
 
 def _bottle_note(m):
     g = m.bottles
-    note = (f"{len(g):,} GLODAP bottle samples within 100 km "
-            f"({int(g['year'].min())} to {int(g['year'].max())}).")
+    note = (f"{len(g):,} GLODAP bottles within 100 km ({int(g['year'].min())} to "
+            f"{int(g['year'].max())})")
     if m.median is None:
-        return note + " None sit at depths this float samples, so there is no " \
-                      "float-minus-bottle comparison."
-    note += f" Float minus bottle at matching depths: median {m.median:+.3g}."
+        return note + ", none at depths this float samples."
+    note += f" · float minus bottle median {m.median:+.3g}"
     if m.deep_median is not None:
-        note += (f" Deep crossover (at or below 1500 dbar): median {m.deep_median:+.3g} "
-                 f"over {m.n_deep} bottles; deep water varies little, so this is the "
-                 "bias check DMQC trusts most.")
-    return note + (" Bottles from other years differ for real reasons (seasons, eddies, "
-                   "trends), not only sensor error. Cite GLODAPv2.2023 (Lauvset et al. "
-                   "2024).")
+        note += (f" · deep crossover (at or below 1500 dbar, where water varies least) "
+                 f"{m.deep_median:+.3g} over {m.n_deep} bottles")
+    return note + "."
 
 
 # --------------------------------------------------------------- downloads --
@@ -201,7 +188,8 @@ def _downloads(cat, f, df, param, view, woa, bottles, canyon):
     c1.download_button("Download this parameter (CSV)", icon=":material/download:",
                        data=lambda: df.to_csv(index=False).encode(),
                        file_name=f"{f.wmo}_{param}.csv", mime="text/csv")
-    c2.download_button("Download full float (NetCDF)", icon=":material/download:",
+    c2.download_button(f"Download full float (NetCDF, "
+                       f"{os.path.getsize(f.path) / 1e6:.1f} MB)", icon=":material/download:",
                        data=functools.partial(_read_bytes, f.path),
                        file_name=os.path.basename(f.path), mime="application/x-netcdf")
     if woa is None and bottles is None and canyon is None:
@@ -273,7 +261,7 @@ def _citations(cat, f, param, woa, bottles, canyon):
                      "nutrient concentrations from T, S, and O2 data using Bayesian "
                      "neural networks. Front. Mar. Sci. 5:328. "
                      "https://doi.org/10.3389/fmars.2018.00328")
-    cites.append(f"View: {config.APP_URL}/?wmo={f.wmo}&var={param}")
+    cites.append(f"View: {config.APP_URL}/float?wmo={f.wmo}&var={param}")
     return cites
 
 
@@ -289,8 +277,7 @@ def _depth_time(f, df, param, vcol):
     st.plotly_chart(section_figure(pgrid, times, Z, z_label=f.label(vcol), mld=f.mld(),
                                    title=f"{f.tag} · {param} depth-time section"),
                     width="stretch")
-    st.caption("Each profile linearly interpolated onto a common pressure grid. White "
-               "dotted line = mixed-layer depth (where computed).")
+    st.caption("White dotted line: mixed-layer depth.")
 
 
 # ------------------------------------------------------------- time series --
@@ -336,21 +323,20 @@ def _time_series(f, df, param, vcol, bottles):
         title=f"{f.tag} · {param} at {target:g} dbar", palette=theme.palette(),
         sen=trend, t_years=t_years, bottles=level_bottles), width="stretch")
     if level_bottles is not None and len(level_bottles):
-        st.caption(f"x marks: {len(level_bottles):,} GLODAP bottle samples within 100 km "
-                   f"and {max_gap:g} dbar of the target level "
+        st.caption(f"x marks: {len(level_bottles):,} GLODAP bottles near this level "
                    f"({int(level_bottles['year'].min())} to "
-                   f"{int(level_bottles['year'].max())}): the historical record this "
-                   "float extends. Bottles are context only; the Sen trend is fit to the "
-                   "float alone.")
+                   f"{int(level_bottles['year'].max())}), for context; the trend uses the "
+                   "float alone. Click them in the legend to hide them.")
     elif bottles is not None and deseason:
-        st.caption("GLODAP bottles are hidden while deseasonalize is on, since the "
-                   "float's short record cannot deseasonalize decades-old samples "
-                   "honestly.")
+        st.caption("GLODAP bottles are hidden while deseasonalized: decades-old samples "
+                   "can't be deseasonalized against this float's short record.")
     if trend and np.isfinite(trend["sen"]):
-        _trend_metrics(trend, units, deseason)
-    st.caption(f"{len(near)} profiles · nearest-level pressures "
-               f"{near['pres'].min():.1f}-{near['pres'].max():.1f} dbar (target "
-               f"{target:g}) · {hemi}-hemisphere meteorological seasons.")
+        _trend_metrics(trend, units)
+    hemisphere = "southern" if hemi == "S" else "northern"
+    st.caption(f"{len(near)} profiles, nearest levels {near['pres'].min():.1f} to "
+               f"{near['pres'].max():.1f} dbar · {hemisphere}-hemisphere seasons"
+               + (" · deseasonalized anomaly" if deseason else
+                  " · deseasonalize to remove the annual cycle before reading a trend"))
     cols = ["time", "year", "season", "pres", "value", "anom", "cycle"]
     st.download_button("Download time series (CSV)", icon=":material/download:",
                        data=lambda: near[cols].to_csv(index=False).encode(),
@@ -358,7 +344,7 @@ def _time_series(f, df, param, vcol, bottles):
                        mime="text/csv", key="ts_download")
 
 
-def _trend_metrics(trend, units, deseason):
+def _trend_metrics(trend, units):
     p = trend["p"]
     m1, m2, m3 = st.columns(3)
     m1.metric("Sen's slope", f"{trend['sen']:+.3g} {units or ''}/yr",
@@ -379,7 +365,3 @@ def _trend_metrics(trend, units, deseason):
                    "Real-time view, uncorrected sensor drift can itself look like a "
                    "trend; the Adjusted view guards against that. A float that drifts "
                    "across a front also shows a trend that is geography, not change.")
-    st.caption(f"n={trend['n']} profiles · Sen's slope = median pairwise rate "
-               "(outlier-robust); Mann-Kendall tests for a monotonic trend. "
-               + ("Series shown is the deseasonalized anomaly." if deseason else
-                  "Turn on deseasonalize to remove the annual cycle first."))

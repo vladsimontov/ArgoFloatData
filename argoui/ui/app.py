@@ -5,7 +5,7 @@ import os
 import streamlit as st
 
 from .. import config
-from . import about, compare, explore, fleet, nav, services, theme
+from . import about, compare, explore, fleet, float_view, nav, services, theme
 from .state import K, apply_deep_links
 
 
@@ -22,10 +22,16 @@ def main():
                  "python build_crosswalk.py --root ./argo_local\n```")
         st.stop()
     apply_deep_links(cat)
-    n = len(st.session_state.get(K.COMPARE, []))
+    ss = st.session_state
+    n = len(ss.get(K.COMPARE, []))
+    open_wmo = ss.get(K.OPEN)
     pages = {
         "explore": st.Page(explore.render, title="Explore floats",
                            icon=":material/travel_explore:", default=True),
+        # listed right under Explore once a float is open, like a breadcrumb
+        "float": st.Page(float_view.render, title=f"Float {open_wmo}" if open_wmo else
+                         "Float", icon=":material/sensors:", url_path="float",
+                         visibility="visible" if open_wmo else "hidden"),
         "compare": st.Page(compare.render, title=f"Compare floats ({n})" if n else
                            "Compare floats", icon=":material/compare_arrows:",
                            url_path="compare"),
@@ -35,4 +41,7 @@ def main():
                          url_path="about"),
     }
     nav.register(pages)
-    st.navigation(list(pages.values())).run()
+    current = st.navigation(list(pages.values()))
+    if ss.pop(K.GOTO, False) and open_wmo:
+        nav.go_float(open_wmo)          # a callback opened a float last run
+    current.run()
