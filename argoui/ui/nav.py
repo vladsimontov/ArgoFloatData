@@ -4,6 +4,8 @@ by every visitor's session, and page titles carry per-session counts.)"""
 
 import streamlit as st
 
+from .state import K
+
 _KEY = "_nav_pages"
 
 
@@ -17,10 +19,16 @@ def page(name):
 
 def go_float(wmo):
     """Show the float page for `wmo`, with the float named in the URL. A
-    no-op when pages are not registered (a page rendered on its own in tests)."""
+    no-op when pages are not registered (a page rendered on its own in tests).
+    switch_page resets every query parameter it is not given, so the
+    watchlist rides along explicitly."""
     target = page("float")
     if target is not None:
-        st.switch_page(target, query_params={"wmo": str(wmo)})
+        params = {"wmo": str(wmo)}
+        watch = st.session_state.get(K.WATCH) or []
+        if watch:
+            params["watch"] = ".".join(watch)
+        st.switch_page(target, query_params=params)
 
 
 def link(name, label, icon=None):

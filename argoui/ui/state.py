@@ -96,11 +96,12 @@ def open_float(wmo):
 
 
 def sync_watch_param():
-    wl = st.session_state.get(K.WATCH, [])
-    if wl:
-        st.query_params["watch"] = ".".join(wl)
-    else:
-        st.query_params.pop("watch", None)
+    """Keep ?watch= in the address bar, so a bookmark keeps the watchlist."""
+    value = ".".join(st.session_state.get(K.WATCH, []))
+    if value and st.query_params.get("watch") != value:
+        st.query_params["watch"] = value
+    elif not value and "watch" in st.query_params:
+        st.query_params.pop("watch")
 
 
 def toggle_watch(wmo):

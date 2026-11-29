@@ -15,7 +15,7 @@ import streamlit as st
 from .. import config, gdac
 from . import nav, services, sidebar
 from .sections import overlay, overview, profile, raw, tech, trajectory, ts
-from .state import K, add_to_compare, remember, toggle_watch
+from .state import K, add_to_compare, remember, sync_watch_param, toggle_watch
 
 SECTIONS = {
     "Overview": overview.render,
@@ -41,14 +41,15 @@ def render():
         return
     if st.query_params.get("wmo") != wmo:
         st.query_params["wmo"] = wmo      # the address bar is a shareable link
-    _header(cat, wmo)
+    sync_watch_param()
+    share = _header(cat, wmo)
     f = _load(cat, wmo)
-    if f is None:
-        return
-    section = remember(st.segmented_control, "View", list(SECTIONS), key=K.SECTION,
-                       default="Overview", valid=lambda s: s in SECTIONS,
-                       required=True, label_visibility="collapsed")
-    SECTIONS[section](cat, f)
+    if f is not None:
+        section = remember(st.segmented_control, "View", list(SECTIONS), key=K.SECTION,
+                           default="Overview", valid=lambda s: s in SECTIONS,
+                           required=True, label_visibility="collapsed")
+        SECTIONS[section](cat, f)
+    _fill_share(share, wmo)
 
 
 def _resolve(cat):
@@ -92,11 +93,16 @@ def _header(cat, wmo):
         st.button("Add to Compare List", icon=":material/playlist_add:",
                   key="add_compare", on_click=add_to_compare, args=(wmo,),
                   help="Collects up to 3 floats for the Compare floats page.")
-        with st.popover("Share", icon=":material/share:"):
-            base = getattr(st.context, "url", None) or f"{config.APP_URL}/float"
-            var = st.query_params.get("var")
-            st.code(f"{base}?wmo={wmo}" + (f"&var={var}" if var else ""), language=None)
-            st.caption("This link opens this float (and parameter) for anyone.")
+        return st.popover("Share", icon=":material/share:")
+
+
+def _fill_share(share, wmo):
+    """Written last, once the open section has put its parameter in the URL."""
+    base = getattr(st.context, "url", None) or f"{config.APP_URL}/float"
+    var = st.query_params.get("var")
+    with share:
+        st.code(f"{base}?wmo={wmo}" + (f"&var={var}" if var else ""), language=None)
+        st.caption("This link opens this float (and parameter) for anyone.")
 
 
 def _load(cat, wmo):

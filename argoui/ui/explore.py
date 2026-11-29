@@ -18,7 +18,7 @@ from .. import config
 from ..catalog import Query, exact_sensor_model
 from ..charts import maps
 from . import nav, services, sidebar, theme
-from .state import K, bump_table, open_float, remember, selection
+from .state import K, bump_table, open_float, remember, selection, sync_watch_param
 
 ANY = "(any)"
 
@@ -60,6 +60,13 @@ COLUMNS = {
 
 def render():
     cat = services.catalog()
+    # links are read once per session (state.apply_deep_links); a float's
+    # ?wmo= left on this page's address (going back from a float) would
+    # otherwise reopen that float on a reload
+    for k in ("wmo", "var"):
+        if k in st.query_params:
+            st.query_params.pop(k)
+    sync_watch_param()
     st.title("Argo Float Data Explorer")
     st.caption("Search by WMO, serial number, sensor, program or position in the "
                "sidebar, or click a float on the map.")
