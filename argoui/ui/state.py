@@ -1,0 +1,138 @@
+"""Session state in one place: the keys, widgets that remember their value,
+deep links, the open float, the watchlist and the compare cart."""
+
+import streamlit as st
+
+from ..config import COMPARE_MAX
+
+
+class K:
+    """Session-state keys shared across modules."""
+
+    SEARCH = "q_box"             # sidebar WMO/serial box
+    OPEN = "open_wmo"            # the float on screen: the single source of truth
+    PICKER = "wmo_pick"          # the float picker, a mirror of OPEN
+    TABLE_VER = "_tbl_ver"       # results-table key version (clears stale ticks)
+    SHOWN = "_shown"             # results-table order as last displayed
+    PIN = "_pin"                 # a map-picked float pinned to the table's top
+    SECTION = "float_tab"        # per-float section selector
+    PARAM = "param_pick"         # parameter on Profile & Trend
+    VIEW = "data_view"           # Real-time / QC-filtered / Adjusted
+    WATCH = "watchlist"
+    COMPARE = "cmp_list"
+    PENDING_VAR = "_pending_var"          # ?var= waiting for Profile & Trend
+    PENDING_CMP_VAR = "_pending_cmp_var"  # ?var= waiting for the Compare page
+
+
+def remember(widget, label, *args, key, default=None, valid=None, **kwargs):
+    """Render a keyed widget whose value survives runs that do not draw it.
+
+    Streamlit drops a widget's state at the end of any run that skipped it (a
+    hidden section, another page). The value is mirrored in a plain key and
+    restored before the widget is created; it is never passed as a default,
+    so the "default value and Session State" warning cannot fire. `valid`
+    rejects a remembered value that no longer fits (a parameter the newly
+    opened float lacks), falling back to `default`."""
+    ss = st.session_state
+    mirror = f"_kept_{key}"
+    if key not in ss:
+        ss[key] = ss.get(mirror, default)
+    if valid is not None and not valid(ss[key]):
+        ss[key] = default
+    value = widget(label, *args, key=key, **kwargs)
+    ss[mirror] = value
+    return value
+
+
+def remembered(key, default=None):
+    """A remember()-ed widget's value even on runs that do not draw it."""
+    ss = st.session_state
+    return ss.get(key, ss.get(f"_kept_{key}", default))
+
+
+def _ids(text, limit=None):
+    out = [w for w in str(text or "").replace(",", ".").split(".") if w.strip().isdigit()]
+    return [w.strip() for w in out][:limit]
+
+
+def apply_deep_links(cat):
+    """Read the URL once per session: ?wmo= (and ?var=) open a float on the
+    Explore page, ?wmos= (and ?var=) fill the compare list, ?watch= restores
+    the watchlist. A linked float opens through the direct-lookup path, which
+    ignores filters, so the recipient's own filters can never hide it."""
+    ss = st.session_state
+    if ss.get("_deep_links_read"):
+        return
+    ss["_deep_links_read"] = True
+    qp = st.query_params
+    var = str(qp.get("var") or "").strip().upper()
+    watch = _ids(qp.get("watch"))
+    if watch:
+        ss[K.WATCH] = watch
+    wmos = _ids(qp.get("wmos"), COMPARE_MAX)
+    if wmos:
+        ss[K.COMPARE] = wmos
+        if var:
+            ss[K.PENDING_CMP_VAR] = var
+    wmo = str(qp.get("wmo") or "").strip()
+    if wmo and cat.has(wmo):
+        open_float(wmo)
+        if var:
+            ss[K.PENDING_VAR] = var
+            ss[K.SECTION] = "Profile & Trend"
+
+
+def bump_table():
+    st.session_state[K.TABLE_VER] = st.session_state.get(K.TABLE_VER, 0) + 1
+
+
+def open_float(wmo):
+    """Open a float from anywhere (chips, watchlist, links). Typing it into
+    the search box makes it a direct lookup, so no filter can hide it. Safe
+    in callbacks, which run before any widget of the next run exists."""
+    st.session_state[K.SEARCH] = str(wmo)
+    st.session_state[K.OPEN] = str(wmo)
+    bump_table()
+
+
+def sync_watch_param():
+    wl = st.session_state.get(K.WATCH, [])
+    if wl:
+        st.query_params["watch"] = ".".join(wl)
+    else:
+        st.query_params.pop("watch", None)
+
+
+def toggle_watch(wmo):
+    wl = st.session_state.setdefault(K.WATCH, [])
+    wmo = str(wmo)
+    if wmo in wl:
+        wl.remove(wmo)
+    else:
+        wl.append(wmo)
+    sync_watch_param()
+
+
+def add_to_compare(wmo):
+    """A cart, not a redirect: the nav item's count ticks up and the user
+    opens the Compare page when ready."""
+    cl = st.session_state.setdefault(K.COMPARE, [])
+    wmo = str(wmo)
+    if wmo in cl:
+        st.toast(f"Float {wmo} is already on the compare list ({len(cl)} of "
+                 f"{COMPARE_MAX}).", icon=":material/playlist_add_check:")
+    elif len(cl) >= COMPARE_MAX:
+        st.toast(f"The compare list is full ({COMPARE_MAX} floats). Edit it on the "
+                 "Compare page.", icon=":material/playlist_remove:")
+    else:
+        cl.append(wmo)
+        st.toast(f"Added float {wmo} to the compare list ({len(cl)} of "
+                 f"{COMPARE_MAX}).", icon=":material/playlist_add:")
+
+
+def selection(state):
+    """The `selection` mapping of a dataframe or pydeck widget state."""
+    if state is None:
+        return {}
+    sel = state.get("selection") if isinstance(state, dict) else getattr(state, "selection", None)
+    return sel or {}

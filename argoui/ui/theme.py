@@ -1,0 +1,74 @@
+"""Look and feel: the theme-matched chart palette, a little CSS, and two
+browser fixes the app injects into the page."""
+
+import streamlit as st
+
+from ..charts.style import DARK, LIGHT
+
+_CSS = """
+<style>
+  .block-container {padding-top: 2rem;}
+  [data-testid="stMetricValue"] {font-size: 1.1rem;}
+  .stDataFrame {font-size: 0.9rem;}
+  [data-testid="stMarkdownContainer"] p,
+  [data-testid="stMarkdownContainer"] li {font-size: 1.06rem;}
+  [data-testid="stWidgetLabel"] p {font-size: 1.04rem;}
+  [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
+      font-size: 1.0rem;}
+  /* the per-float section selector reads as the page's tab row */
+  .st-key-float_tab [data-testid="stButtonGroup"] button p {
+      font-size: 1.08rem; font-weight: 600;}
+</style>
+"""
+
+# 1) no browser autocorrect/capitalize/spellcheck on text inputs, so serial
+#    numbers (P41308-22EU002) and WMOs are not mangled;
+# 2) Ctrl/Cmd shortcuts go to the browser (copy, paste, select all) instead of
+#    Streamlit's single-key hotkeys, which otherwise hijack Ctrl+C.
+_JS = """
+<script>
+const win = window.parent, doc = win.document;
+function noAutocorrect(){
+  doc.querySelectorAll('input[type="text"], input:not([type]), textarea').forEach(el => {
+    el.setAttribute('autocorrect', 'off');
+    el.setAttribute('autocapitalize', 'off');
+    el.setAttribute('autocomplete', 'off');
+    el.setAttribute('spellcheck', 'false');
+  });
+}
+noAutocorrect();
+new MutationObserver(noAutocorrect).observe(doc.body, {childList: true, subtree: true});
+win.addEventListener('keydown', function(e){
+  if (e.ctrlKey || e.metaKey) e.stopImmediatePropagation();
+}, true);
+</script>
+"""
+
+
+def install():
+    st.markdown(_CSS, unsafe_allow_html=True)
+    st.iframe(_JS, height=1)
+
+
+def palette():
+    """Chart colors matched to the viewer's light or dark theme."""
+    thm = getattr(getattr(st, "context", None), "theme", None)
+    return DARK if getattr(thm, "type", None) == "dark" else LIGHT
+
+
+def scroll_to(selectors, token, tries=15):
+    """Smoothly scroll the first element matching a CSS selector into view.
+    `token` is embedded so the script re-executes only when it changes."""
+    sel = ", ".join(selectors).replace('"', '\\"')
+    st.iframe(f"""
+    <script>
+    const _t = "{token}";
+    const d = window.parent.document;
+    function go(n) {{
+      const el = d.querySelector("{sel}");
+      if (el) el.scrollIntoView({{behavior: 'smooth', block: 'start'}});
+      else if (n > 0) setTimeout(function() {{ go(n - 1); }}, 200);
+    }}
+    go({tries});
+    </script>
+    """, height=1)
