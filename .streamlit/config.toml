@@ -1,0 +1,8 @@
+# Brand accent per color scheme. Separate light and dark sections keep the
+# viewer's system light/dark preference working; a plain [theme] block would
+# pin the app to one base.
+[theme.light]
+primaryColor = "#1D5FBF"
+
+[theme.dark]
+primaryColor = "#4FA3DC"

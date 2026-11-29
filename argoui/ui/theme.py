@@ -58,16 +58,33 @@ def palette():
 
 def scroll_to(selectors, token, tries=15):
     """Smoothly scroll the first element matching a CSS selector into view.
-    `token` is embedded so the script re-executes only when it changes."""
+    `token` is embedded so the script re-executes only when it changes.
+    Content above the target (the deck.gl map) can mount after the jump and
+    push it down, so the scroll settles again shortly after, unless the user
+    has started scrolling by then."""
     sel = ", ".join(selectors).replace('"', '\\"')
     st.iframe(f"""
     <script>
     const _t = "{token}";
-    const d = window.parent.document;
+    const win = window.parent, d = win.document;
+    let touched = false;
+    const mark = function() {{ touched = true; }};
+    ['wheel', 'touchmove', 'keydown', 'mousedown'].forEach(function(ev) {{
+      win.addEventListener(ev, mark, {{once: true, passive: true}});
+    }});
     function go(n) {{
       const el = d.querySelector("{sel}");
-      if (el) el.scrollIntoView({{behavior: 'smooth', block: 'start'}});
-      else if (n > 0) setTimeout(function() {{ go(n - 1); }}, 200);
+      if (!el) {{
+        if (n > 0) setTimeout(function() {{ go(n - 1); }}, 200);
+        return;
+      }}
+      el.scrollIntoView({{behavior: 'smooth', block: 'start'}});
+      [900, 2000].forEach(function(t) {{
+        setTimeout(function() {{
+          if (!touched && Math.abs(el.getBoundingClientRect().top) > 48)
+            el.scrollIntoView({{behavior: 'smooth', block: 'start'}});
+        }}, t);
+      }});
     }}
     go({tries});
     </script>
