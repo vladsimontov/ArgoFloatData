@@ -67,3 +67,11 @@ def test_section_grid_and_stat_profile():
     assert Z.shape == (10, 3) and len(times) == 3
     cen, mean, std = stat_profile(np.r_[0:100], np.r_[0:100] * 2.0, nbins=10)
     assert len(cen) == 10 and np.allclose(mean, cen * 2.0, atol=2.0)
+
+
+def test_undated_samples_never_reach_a_trend():
+    df = float_frame()
+    df.loc[df["cycle"] == 2, "time"] = pd.NaT
+    near = nearest_per_cycle(df, 8.0, 3.0)
+    assert near["cycle"].tolist() == [1, 3]
+    assert np.isfinite(years_since_epoch(near["time"])).all()

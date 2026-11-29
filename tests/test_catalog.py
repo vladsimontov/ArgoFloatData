@@ -131,3 +131,15 @@ def test_real_index_loads_and_searches(cat):
     res = search(cat, Query(), cat.floats["last"].max())
     assert 2000 < len(res) < 10000          # the live array, roughly 4,000 floats
     assert {"wmo", "type", "status", "lat", "lon"}.issubset(res.columns)
+
+
+def test_filters_match_values_padded_in_the_meta_files():
+    c = tiny_catalog()
+    padded = c.sensors.assign(sensor_model=c.sensors["sensor_model"].replace("SBE61", "SBE61 "),
+                              dac=c.sensors["dac"].replace("aoml", " aoml"))
+    c2 = Catalog.from_frames(c.floats.drop(columns=["type", "launch", "last"]), padded)
+    assert "SBE61" in c2.sensor_models          # the menu shows the stripped name
+    assert search(c2, Query(active_only=False, sensor_model="SBE61"),
+                  TODAY)["wmo"].tolist() == ["1003"]
+    assert search(c2, Query(active_only=False, dac="aoml"),
+                  TODAY)["wmo"].tolist() == ["1001", "1003"]

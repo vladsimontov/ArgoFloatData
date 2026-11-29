@@ -184,14 +184,17 @@ def search(cat, q, today):
             np.where(by_fsn[keep], "float s/n " + fsn,
                      np.where(by_wmo[keep], "WMO " + s["wmo"], ""))))
     else:
+        def clean(col):        # the same normalization _options used for the menus
+            return s[col].fillna("").astype(str).str.strip()
+
         if q.sensor_model:
-            s = s[s["sensor_model"] == q.sensor_model]
+            s = s[clean("sensor_model") == q.sensor_model]
         if q.project:
-            s = s[s["project_name"].fillna("").astype(str).str.strip() == q.project]
+            s = s[clean("project_name") == q.project]
         if q.pi_values is not None:
-            s = s[s["pi_name"].fillna("").astype(str).str.strip().isin(q.pi_values)]
+            s = s[clean("pi_name").isin(q.pi_values)]
         if q.dac:
-            s = s[s["dac"] == q.dac]
+            s = s[clean("dac") == q.dac]
         if q.float_type:
             s = s[s["wmo"].map(cat.floats["type"]) == q.float_type]
         if q.active_only:

@@ -23,14 +23,16 @@ def main():
         st.stop()
     apply_deep_links(cat)
     n = len(st.session_state.get(K.COMPARE, []))
-    nav.PAGES.update(
-        explore=st.Page(explore.render, title="Explore floats",
-                        icon=":material/travel_explore:", default=True),
-        compare=st.Page(compare.render, title=f"Compare floats ({n})" if n else
-                        "Compare floats", icon=":material/compare_arrows:",
-                        url_path="compare"),
-        fleet=st.Page(fleet.render, title="Fleet overview", icon=":material/monitoring:",
-                      url_path="fleet"),
-        about=st.Page(about.render, title="About & data API", icon=":material/info:",
-                      url_path="about"))
-    st.navigation(list(nav.PAGES.values())).run()
+    pages = {
+        "explore": st.Page(explore.render, title="Explore floats",
+                           icon=":material/travel_explore:", default=True),
+        "compare": st.Page(compare.render, title=f"Compare floats ({n})" if n else
+                           "Compare floats", icon=":material/compare_arrows:",
+                           url_path="compare"),
+        "fleet": st.Page(fleet.render, title="Fleet overview",
+                         icon=":material/monitoring:", url_path="fleet"),
+        "about": st.Page(about.render, title="About & data API", icon=":material/info:",
+                         url_path="about"),
+    }
+    nav.register(pages)
+    st.navigation(list(pages.values())).run()

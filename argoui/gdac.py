@@ -6,6 +6,7 @@ under the data root, so a second request is a disk read.
 
 import enum
 import os
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -32,16 +33,19 @@ def cached_size(root, rel):
     return os.path.getsize(p) if os.path.exists(p) else 0
 
 
-def fetch(root, rel, *, retries=3, progress=None):
+def fetch(root, rel, *, retries=3, timeout=180, progress=None):
     """Download `rel` from the GDAC unless cached. progress(done, total) is
     called while streaming; total is 0 when the server sends no length."""
     dest = local(root, rel)
     if cached_size(root, rel) > 0:
         return Fetch.OK
     os.makedirs(os.path.dirname(dest), exist_ok=True)
+    # a private temp name per download: two sessions fetching the same file
+    # must not interleave bytes; the atomic replace makes the last one win
+    part = f"{dest}.{os.getpid()}.{threading.get_ident()}.part"
     for attempt in range(retries):
         try:
-            with requests.get(f"{GDAC}/{rel}", stream=True, timeout=180,
+            with requests.get(f"{GDAC}/{rel}", stream=True, timeout=timeout,
                               headers={"User-Agent": USER_AGENT}) as r:
                 if 400 <= r.status_code < 500:
                     return Fetch.MISSING       # don't retry a definite answer
@@ -50,15 +54,17 @@ def fetch(root, rel, *, retries=3, progress=None):
                 done = 0
                 if progress:
                     progress(0, total)
-                with open(dest + ".part", "wb") as f:
+                with open(part, "wb") as f:
                     for chunk in r.iter_content(chunk_size=1 << 16):
                         f.write(chunk)
                         done += len(chunk)
                         if progress:
                             progress(done, total)
-                os.replace(dest + ".part", dest)
+                os.replace(part, dest)
             return Fetch.OK
         except Exception:
+            if os.path.exists(part):
+                os.remove(part)
             if attempt < retries - 1:
                 time.sleep(1.5 * (attempt + 1))
     return Fetch.UNREACHABLE

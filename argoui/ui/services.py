@@ -126,11 +126,18 @@ def _factory_calibration(path, mtime):
         return []
 
 
+@st.cache_data(show_spinner=False, ttl=600)
+def _meta_fetch(root_dir, rel):
+    # a small file, so give up fast; a failure is remembered for ten minutes
+    # rather than retried (and waited on) at every rerun of the Overview
+    return gdac.fetch(root_dir, rel, retries=2, timeout=20).value
+
+
 def factory_calibration(dac, wmo):
     """Pre-deployment calibration rows from the float's meta.nc (fetched
     on demand), or [] when unavailable."""
     rel = gdac.meta_rel(dac, wmo)
-    if fetch(rel) is not gdac.Fetch.OK:
+    if _meta_fetch(root(), rel) != gdac.Fetch.OK.value or not gdac.cached_size(root(), rel):
         return []
     path = gdac.local(root(), rel)
     return _factory_calibration(path, os.path.getmtime(path))
@@ -147,21 +154,22 @@ def bottles(param, lat, lon):
 
 
 @st.cache_data(show_spinner="Running CANYON-B on this float's T, S and O2…")
-def _canyon(path, mtime, wmo, view_label):
-    """CANYON-B nitrate profile, or a str explaining why there is none."""
+def _canyon(path, mtime, wmo, view_label, weights):
+    f = floatdata.ArgoFloat(wmo=wmo, ds=_dataset(path, mtime), path=path)
+    return reference.canyonb_nitrate(f, floatdata.View(view_label), weights)
+
+
+def canyon(f, view):
+    """CANYON-B nitrate profile, or a str explaining why there is none. Only a
+    computed profile is cached, so a failed weight download retries next run."""
     weights = canyonb.fetch_weights("NO3", os.path.join(root(), "canyonb"))
     if weights is None:
         return "Could not fetch the CANYON-B weight file; try again later."
-    f = floatdata.ArgoFloat(wmo=wmo, ds=_dataset(path, mtime), path=path)
     try:
-        prof = reference.canyonb_nitrate(f, floatdata.View(view_label), weights)
+        prof = _canyon(f.path, os.path.getmtime(f.path), f.wmo, view.value, weights)
     except Exception:
         return "CANYON-B prediction failed for this float."
     if len(prof) <= 1:
         return ("CANYON-B could not produce a profile here: not enough co-located "
                 "finite T, S and O2 samples under the current data view.")
     return prof
-
-
-def canyon(f, view):
-    return _canyon(f.path, os.path.getmtime(f.path), f.wmo, view.value)

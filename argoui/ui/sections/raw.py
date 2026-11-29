@@ -46,11 +46,12 @@ def render(cat, f):
     if st.button(f"Pull {len(chosen)} profile(s) from the GDAC", type="primary",
                  icon=":material/cloud_download:"):
         _pull(f, chosen)
+    if "raw_report" in ss:
+        _report(*ss["raw_report"])        # also when nothing came back at all
     data = ss.get("raw_data")
     if data is None:
         st.caption("Nothing pulled yet.")
         return
-    _report(*ss.get("raw_report", (0, [], [])))
     _plots(f, data, ss.get("raw_units", {}))
 
 

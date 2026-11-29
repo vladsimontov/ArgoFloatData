@@ -51,8 +51,9 @@ def remembered(key, default=None):
 
 
 def _ids(text, limit=None):
-    out = [w for w in str(text or "").replace(",", ".").split(".") if w.strip().isdigit()]
-    return [w.strip() for w in out][:limit]
+    """WMOs from a dotted URL list, de-duplicated (each becomes a keyed button)."""
+    out = [w.strip() for w in str(text or "").replace(",", ".").split(".")]
+    return list(dict.fromkeys(w for w in out if w.isdigit()))[:limit]
 
 
 def apply_deep_links(cat):

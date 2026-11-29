@@ -52,12 +52,14 @@ def fetch_weights(var, dest_dir):
         return dest
     try:
         import requests
+        import threading
         os.makedirs(dest_dir, exist_ok=True)
         r = requests.get(WEIGHTS_URL.format(var=var), timeout=60)
         r.raise_for_status()
-        with open(dest + ".part", "wb") as f:
+        part = f"{dest}.{os.getpid()}.{threading.get_ident()}.part"   # no shared temp file
+        with open(part, "wb") as f:
             f.write(r.content)
-        os.replace(dest + ".part", dest)
+        os.replace(part, dest)
         return dest
     except Exception:
         return None

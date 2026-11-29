@@ -157,8 +157,11 @@ def section_grid(df, n_p=120):
 
 def nearest_per_cycle(df, target, max_gap):
     """Each cycle's sample nearest `target` dbar, kept when within max_gap,
-    in time order."""
-    d = df.assign(dp=(df["pres"] - target).abs())
+    in time order. Undated samples are dropped: a single missing date would
+    otherwise sit ~2.9e11 years in the past and dominate any trend fit."""
+    d = df.dropna(subset=["time"]).assign(dp=lambda x: (x["pres"] - target).abs())
+    if d.empty:
+        return d
     near = d.loc[d.groupby("cycle")["dp"].idxmin()]
     return near[near["dp"] <= max_gap].sort_values("time").reset_index(drop=True)
 
