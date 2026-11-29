@@ -96,6 +96,6 @@ def chart(fig, **kwargs):
     plot, where the plotly toolbar sits on top of it on narrow (phone) screens."""
     title = fig.layout.title.text
     if title:
-        fig.update_layout(title_text="", margin=dict(t=20))
+        fig.update_layout(title_text="", margin=dict(t=36))   # room for the toolbar
         st.markdown(f"**{title}**")
     st.plotly_chart(fig, width="stretch", **kwargs)

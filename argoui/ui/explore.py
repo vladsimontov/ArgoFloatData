@@ -79,9 +79,8 @@ def _header_links():
     new, silent = services.churn()
     c1, c2 = st.columns([3, 1], vertical_alignment="center")
     with c1:
-        nav.link("fleet", f"This week: {len(new)} new float(s), {len(silent)} fell silent. "
-                          "Charts and history are on the Fleet overview.",
-                 icon=":material/monitoring:")
+        nav.link("fleet", f"This week: {len(new)} new, {len(silent)} fell silent · "
+                          "Fleet overview", icon=":material/monitoring:")
     with c2.popover("Example floats", icon=":material/auto_awesome:", width="stretch",
                     help="A hand-picked float in one click, chosen live from the index."):
         picks, pool = services.showcase()
