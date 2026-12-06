@@ -24,7 +24,10 @@ _CSS = """
 # 1) no browser autocorrect/capitalize/spellcheck on text inputs, so serial
 #    numbers (P41308-22EU002) and WMOs are not mangled;
 # 2) Ctrl/Cmd shortcuts go to the browser (copy, paste, select all) instead of
-#    Streamlit's single-key hotkeys, which otherwise hijack Ctrl+C.
+#    Streamlit's single-key hotkeys, which otherwise hijack Ctrl+C;
+# 3) GoatCounter visit counting (cookieless; dashboard at argofloat.goatcounter.com).
+#    The app is one page that changes its URL, so it counts each new page or float
+#    rather than only the first load. It skips localhost, so local runs are not counted.
 _JS = """
 <script>
 const win = window.parent, doc = win.document;
@@ -41,6 +44,29 @@ new MutationObserver(noAutocorrect).observe(doc.body, {childList: true, subtree:
 win.addEventListener('keydown', function(e){
   if (e.ctrlKey || e.metaKey) e.stopImmediatePropagation();
 }, true);
+if (!win.__argoCount) {
+  win.__argoCount = true;
+  let last = null;
+  function track(){
+    const gc = win.goatcounter;
+    if (!gc || !gc.count) return;
+    const u = new URL(win.location.href);
+    let path = u.pathname.replace(/^\\/~\\/\\+/, '') || '/';
+    const wmo = u.searchParams.get('wmo');
+    if (wmo) path += '?wmo=' + wmo;
+    if (path === last) return;
+    last = path;
+    gc.count({path: path, title: doc.title});
+  }
+  win.goatcounter = {no_onload: true, allow_frame: true};
+  const s = doc.createElement('script');
+  s.async = true;
+  s.src = 'https://gc.zgo.at/count.js';
+  s.setAttribute('data-goatcounter', 'https://argofloat.goatcounter.com/count');
+  s.onload = track;
+  doc.head.appendChild(s);
+  setInterval(track, 2000);
+}
 </script>
 """
 
