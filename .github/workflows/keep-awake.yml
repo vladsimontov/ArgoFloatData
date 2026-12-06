@@ -1,0 +1,60 @@
+name: Keep app awake
+
+# Streamlit Community Cloud puts an app to sleep after about 12 hours without
+# visitors, and a plain HTTP ping does not count as a visit. This opens the app
+# in a real headless browser every few hours, and if it has already gone to
+# sleep, clicks the "get this app back up" button to wake it.
+
+on:
+  schedule:
+    - cron: "23 */4 * * *"    # every 4 hours
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: true
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Visit the app (and wake it if asleep)
+        run: |
+          python - <<'PY'
+          import sys
+          from playwright.sync_api import sync_playwright
+
+          URL = "https://argofloat.streamlit.app/"
+          with sync_playwright() as p:
+              page = p.chromium.launch().new_page()
+              page.goto(URL, wait_until="domcontentloaded", timeout=60_000)
+              page.wait_for_timeout(8_000)
+              wake = page.get_by_role("button", name="get this app back up")
+              if wake.count():
+                  print("App was asleep, waking it")
+                  wake.first.click()
+                  page.wait_for_timeout(5_000)
+              # the app itself renders inside an iframe on the share URL
+              for _ in range(60):
+                  frames = [page] + [f for f in page.frames]
+                  if any(f.locator('[data-testid="stApp"]').count() for f in frames):
+                      print("App is up")
+                      sys.exit(0)
+                  page.wait_for_timeout(5_000)
+              print("App did not come up within 5 minutes")
+              sys.exit(1)
+          PY
