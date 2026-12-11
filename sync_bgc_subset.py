@@ -43,9 +43,16 @@ from tqdm import tqdm
 
 # --- GDAC constants (VERIFY if paths 404) ------------------------------------
 GDAC = "https://data-argo.ifremer.fr"                       # Ifremer HTTPS GDAC root
-SPROF_INDEX = f"{GDAC}/argo_synthetic-profile_index.txt"    # BGC Sprof-able floats
-CORE_INDEX = f"{GDAC}/ar_index_global_prof.txt.gz"          # 58 MB gz (312 MB plain)
-# File paths on the GDAC live under /dac/<dac>/<wmo>/...
+S3_GDAC = "https://argo-gdac-sandbox.s3.eu-west-3.amazonaws.com/pub"   # Ifremer's AWS copy
+# Each index is tried at these URLs in order, so an Ifremer outage does not stop the
+# daily refresh. The AWS copy keeps its indexes under idx/ and is updated daily.
+# (The US GDAC was tried as a fallback and served a stale, corrupt index.)
+SPROF_INDEX = [f"{GDAC}/argo_synthetic-profile_index.txt",  # BGC Sprof-able floats
+               f"{S3_GDAC}/idx/argo_synthetic-profile_index.txt.gz"]
+CORE_INDEX = [f"{GDAC}/ar_index_global_prof.txt.gz",        # 58 MB gz (312 MB plain)
+              f"{S3_GDAC}/idx/ar_index_global_prof.txt.gz"]
+# File paths on the GDAC live under /dac/<dac>/<wmo>/...; these roots are tried in order.
+FILE_MIRRORS = [GDAC, S3_GDAC]
 # -----------------------------------------------------------------------------
 
 DATASETS = {
@@ -70,13 +77,22 @@ def _get_text(url, retries=3):
 
 
 def _download_file(url, dest, retries=3):
-    """Stream a file to dest. Returns bytes written (or existing size), -1 on fail."""
+    """Stream a file to dest. Returns bytes written (or existing size), -1 on fail.
+    `url` may be a list of URLs for the same file, tried in order."""
     if os.path.exists(dest) and os.path.getsize(dest) > 0:
         return os.path.getsize(dest)          # resume: skip existing
+    if isinstance(url, (list, tuple)):
+        for u in url:
+            n = _download_file(u, dest, retries)
+            if n >= 0:
+                return n
+        return -1
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     for i in range(retries):
         try:
-            with SESSION.get(url, stream=True, timeout=300) as r:
+            # short connect timeout: a GDAC that is down should fail fast and
+            # hand over to the next mirror
+            with SESSION.get(url, stream=True, timeout=(15, 300)) as r:
                 r.raise_for_status()
                 tmp = dest + ".part"
                 n = 0
@@ -92,17 +108,32 @@ def _download_file(url, dest, retries=3):
             time.sleep(2 * (i + 1))
 
 
-def fetch_index(url, root, refresh=False):
-    """Download (and cache) an Argo index; return it as a DataFrame with dac/wmo."""
-    local = os.path.join(root, "_" + os.path.basename(url))
-    if refresh and os.path.exists(local):
-        os.remove(local)
-    if not (os.path.exists(local) and os.path.getsize(local) > 0):
-        print(f"  fetching index {os.path.basename(url)} ...")
-        if _download_file(url, local) < 0:
-            raise RuntimeError(f"failed to download index {url}")
-    # comment='#' skips the header banner; compression inferred from extension (.gz)
-    df = pd.read_csv(local, comment="#", compression="infer",
+def fetch_index(urls, root, refresh=False):
+    """Download (and cache) an Argo index from the first URL that works; return it
+    as a DataFrame with dac/wmo. Each URL caches under its own file name, so a
+    compressed and an uncompressed copy never get mixed up."""
+    locals_ = [os.path.join(root, ("_" if i == 0 else f"_mirror{i}_") + os.path.basename(u))
+               for i, u in enumerate(urls)]
+    if refresh:
+        for local in locals_:
+            if os.path.exists(local):
+                os.remove(local)
+    local = next((l for l in locals_ if os.path.exists(l) and os.path.getsize(l) > 0), None)
+    for url, cand in zip(urls, locals_):
+        if local:
+            break
+        print(f"  fetching index {url} ...")
+        if _download_file(url, cand) >= 0:
+            local = cand
+        else:
+            print("    failed, trying the next GDAC")
+    if not local:
+        raise RuntimeError(f"failed to download index from any GDAC: {urls}")
+    # comment='#' skips the header banner. Compression is sniffed from the gzip
+    # magic bytes, not the name: the US GDAC serves its ".txt" indexes gzipped.
+    with open(local, "rb") as fh:
+        gz = fh.read(2) == b"\x1f\x8b"
+    df = pd.read_csv(local, comment="#", compression="gzip" if gz else None,
                      dtype={"profiler_type": "str"}, low_memory=False)
     parts = df["file"].str.split("/", expand=True)
     df["dac"] = parts[0]
@@ -167,7 +198,7 @@ def process_dataset(key, root, args):
 
     # ---- 1. meta.nc for every selected float ----
     if not args.skip_meta:
-        jobs = [(f"{GDAC}/dac/{r.dac}/{r.wmo}/{r.wmo}_meta.nc",
+        jobs = [([f"{m}/dac/{r.dac}/{r.wmo}/{r.wmo}_meta.nc" for m in FILE_MIRRORS],
                  os.path.join(root, "dac", r.dac, r.wmo, f"{r.wmo}_meta.nc"))
                 for r in per.itertuples()]
         print(f"downloading {len(jobs)} meta.nc files ...")
@@ -196,7 +227,7 @@ def process_dataset(key, root, args):
         if used >= budget:
             break
         rel = f"dac/{r.dac}/{r.wmo}/{r.wmo}{cfg['suffix']}"
-        n = _download_file(f"{GDAC}/{rel}", os.path.join(root, rel))
+        n = _download_file([f"{m}/{rel}" for m in FILE_MIRRORS], os.path.join(root, rel))
         if n > 0:
             used += n
             included.append({
