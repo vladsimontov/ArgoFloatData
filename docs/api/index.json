@@ -1,13 +1,13 @@
 {
   "base_url": "https://vladsimontov.github.io/ArgoFloatData/api/",
   "counts": {
-    "bgc": 3013,
-    "core": 17743,
-    "deep": 610,
-    "floats": 20755,
-    "sensor_rows": 77360
+    "bgc": 3015,
+    "core": 17744,
+    "deep": 612,
+    "floats": 20758,
+    "sensor_rows": 77371
   },
-  "data_through": 20261214185651,
+  "data_through": 20261215213420,
   "description": "Search the whole Argo array by sensor serial number, model, WMO, region, or type. Query the Parquet files directly with DuckDB or pandas over HTTP.",
   "files": {
     "floats.json": {
@@ -23,7 +23,7 @@
         "n_profiles",
         "data_url"
       ],
-      "rows": 20756
+      "rows": 20759
     },
     "floats.parquet": {
       "columns": [
@@ -51,7 +51,7 @@
         "wmo",
         "wmo_inst_type"
       ],
-      "rows": 20756
+      "rows": 20759
     },
     "sensors.parquet": {
       "columns": [
@@ -70,7 +70,7 @@
         "wmo",
         "wmo_inst_type"
       ],
-      "rows": 77360
+      "rows": 77371
     }
   },
   "license": "Argo data: CC BY 4.0, cite https://doi.org/10.17882/42182",
