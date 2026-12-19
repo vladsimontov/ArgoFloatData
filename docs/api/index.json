@@ -7,7 +7,7 @@
     "floats": 20758,
     "sensor_rows": 77371
   },
-  "data_through": 20261218071431,
+  "data_through": 20261219070532,
   "description": "Search the whole Argo array by sensor serial number, model, WMO, region, or type. Query the Parquet files directly with DuckDB or pandas over HTTP.",
   "files": {
     "floats.json": {
