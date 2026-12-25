@@ -2,14 +2,18 @@ name: Keep app awake
 
 # Streamlit Community Cloud puts an app to sleep after about 12 hours without
 # visitors, and a plain HTTP ping does not count as a visit. This opens the app
-# in a real headless browser every hour, and if it has already gone to sleep,
-# clicks the "get this app back up" button to wake it. Hourly because GitHub
-# skips many scheduled runs: at "every 4 hours" the real gaps reached 12 hours.
+# in a real headless browser about 4 times a day, and if it has already gone to
+# sleep, clicks the "get this app back up" button to wake it.
+#
+# GitHub skips many scheduled runs (at "every 4 hours" the real gaps reached 12
+# hours), so the job checks hourly but only visits when the last visit was over
+# 5.5 hours ago. The time of the last visit is kept in the Actions cache. Each
+# visit shows up as a viewer in Streamlit's own analytics, hence not hourly.
 
 on:
   schedule:
-    - cron: "23 * * * *"      # every hour
-  workflow_dispatch: {}
+    - cron: "23 * * * *"      # check every hour
+  workflow_dispatch: {}        # a manual run always visits
 
 permissions:
   contents: read
@@ -23,17 +27,41 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Restore the time of the last visit
+        uses: actions/cache/restore@v5
+        with:
+          path: .keepawake
+          key: keepawake-${{ github.run_id }}
+          restore-keys: |
+            keepawake-
+
+      - name: Is a visit due?
+        id: due
+        run: |
+          now=$(date +%s)
+          last=$(cat .keepawake/last 2>/dev/null || echo 0)
+          mins=$(( (now - last) / 60 ))
+          echo "minutes since last visit: $mins"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$mins" -ge 330 ]; then
+            echo "visit=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "not due yet"
+          fi
+
       - name: Set up Python
+        if: steps.due.outputs.visit == 'true'
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
       - name: Install Playwright
+        if: steps.due.outputs.visit == 'true'
         run: |
           pip install playwright
           python -m playwright install --with-deps chromium
 
       - name: Visit the app (and wake it if asleep)
+        if: steps.due.outputs.visit == 'true'
         run: |
           python - <<'PY'
           import sys
@@ -61,3 +89,14 @@ jobs:
               print("App did not come up within 5 minutes")
               sys.exit(1)
           PY
+
+      - name: Record this visit
+        if: steps.due.outputs.visit == 'true'
+        run: mkdir -p .keepawake && date +%s > .keepawake/last
+
+      - name: Save the time of this visit
+        if: steps.due.outputs.visit == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .keepawake
+          key: keepawake-${{ github.run_id }}
