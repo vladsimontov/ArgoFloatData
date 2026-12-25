@@ -2,12 +2,13 @@ name: Keep app awake
 
 # Streamlit Community Cloud puts an app to sleep after about 12 hours without
 # visitors, and a plain HTTP ping does not count as a visit. This opens the app
-# in a real headless browser every few hours, and if it has already gone to
-# sleep, clicks the "get this app back up" button to wake it.
+# in a real headless browser every hour, and if it has already gone to sleep,
+# clicks the "get this app back up" button to wake it. Hourly because GitHub
+# skips many scheduled runs: at "every 4 hours" the real gaps reached 12 hours.
 
 on:
   schedule:
-    - cron: "23 */4 * * *"    # every 4 hours
+    - cron: "23 * * * *"      # every hour
   workflow_dispatch: {}
 
 permissions:
@@ -41,6 +42,8 @@ jobs:
           URL = "https://argofloat.streamlit.app/"
           with sync_playwright() as p:
               page = p.chromium.launch().new_page()
+              # opt out of GoatCounter so these visits are never counted
+              page.add_init_script("try { localStorage.setItem('skipgc', 't') } catch (e) {}")
               page.goto(URL, wait_until="domcontentloaded", timeout=60_000)
               page.wait_for_timeout(8_000)
               wake = page.get_by_role("button", name="get this app back up")
